@@ -1,7 +1,7 @@
 {
-  "name": "booleanSequence · niceunderground",
-  "short_name": "booleanSequence",
-  "start_url": "/",
+  "name": "blockio · daily time budget & site blocker",
+  "short_name": "blockio",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#0000ff",
