@@ -24,14 +24,14 @@ No dashboard, no account, no AI-generated assets — just a small tool that keep
 ### One line
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/he3vn/blockio/main/install.js | sudo node -
+curl -fsSL https://raw.githubusercontent.com/he3vn/blockio/v0.1.1/install.js -o blockio-install.js && sudo node blockio-install.js
 ```
 
-The installer installs the `blockio` command, starts a background watchdog, and prints a short help screen.
-`sudo` is used once to set up the watchdog and browser policies. On Windows, open an elevated terminal and run:
+The pinned installer installs the `blockio` command, starts one service-managed watchdog, and prints a short help screen.
+Admin rights are used once to set up the watchdog and browser policies. Runtime code is installed root-owned; your config stays user-owned. On Windows, open an elevated terminal and run:
 
 ```powershell
-irm https://raw.githubusercontent.com/he3vn/blockio/main/install.js | node -
+irm https://raw.githubusercontent.com/he3vn/blockio/v0.1.1/install.js -OutFile blockio-install.js; node .\blockio-install.js
 ```
 
 ### From a clone
@@ -107,8 +107,10 @@ No telemetry. No remote service. No generated art — the badges are plain shiel
 To remove it:
 
 ```sh
-node install.js --uninstall
+curl -fsSL https://raw.githubusercontent.com/he3vn/blockio/v0.1.1/install.js -o blockio-install.js && sudo node blockio-install.js --uninstall
 ```
+
+Uninstall stops the single watchdog, restores browser policies to exactly what was there before, cleans the hosts block and removes the root-owned runtime. Config is kept.
 
 ## macOS `limit` bundle
 
@@ -129,7 +131,7 @@ It uses its own config under `~/.config/limi/` and does not touch `blockio` sett
 npm test
 ```
 
-The test suite covers duration parsing, domain normalization, hosts rendering and mode transitions. Node 18+ is required.
+The suite covers duration parsing, domain normalization, hosts rendering, policy backup/restore, mode transitions and a sandboxed full installer run that never touches your real system. Node 18+ is required.
 
 ## License
 

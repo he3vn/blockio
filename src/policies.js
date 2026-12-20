@@ -2,8 +2,8 @@
 
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const { spawnSync } = require('child_process');
+const cfgStore = require('./config');
 
 const SHORTS_URLS = [
   'https://www.youtube.com/shorts',
@@ -12,6 +12,12 @@ const SHORTS_URLS = [
   'https://youtube.com/shorts/*',
   'https://m.youtube.com/shorts',
   'https://m.youtube.com/shorts/*',
+  'http://www.youtube.com/shorts',
+  'http://www.youtube.com/shorts/*',
+  'http://youtube.com/shorts',
+  'http://youtube.com/shorts/*',
+  'http://m.youtube.com/shorts',
+  'http://m.youtube.com/shorts/*',
 ];
 
 const ALLOW_URLS = [
@@ -42,6 +48,104 @@ const FIREFOX_POLICY = {
   },
 };
 
+function policyRoot() {
+  return process.env.BLOCKIO_POLICY_ROOT ? path.resolve(process.env.BLOCKIO_POLICY_ROOT) : null;
+}
+
+// Used by tests and sandboxed installs to avoid writing real system paths.
+function target(file) {
+  const root = policyRoot();
+  if (!root) return file;
+  return path.join(root, String(file).replace(/^[A-Za-z]:[/\\]+/, '').replace(/^[/\\]+/, ''));
+}
+
+function backupFile() {
+  return path.join(cfgStore.configDir(), 'policy-backup.json');
+}
+
+function loadBackup() {
+  try { return JSON.parse(fs.readFileSync(backupFile(), 'utf8')); } catch (_) { return {}; }
+}
+
+function saveBackup(map) {
+  const file = backupFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const keys = Object.keys(map);
+  if (!keys.length) {
+    fs.rmSync(file, { force: true });
+    return;
+  }
+  fs.writeFileSync(file, JSON.stringify(map, null, 2) + '\n', 'utf8');
+}
+
+function backupPath(file) {
+  const map = loadBackup();
+  const key = `file:${file}`;
+  if (map[key]) return;
+  try {
+    const buffer = fs.readFileSync(file);
+    map[key] = { kind: 'file', content: buffer.toString('base64'), mode: fs.statSync(file).mode };
+  } catch (err) {
+    if (err.code !== 'ENOENT') return;
+    map[key] = { kind: 'missing' };
+  }
+  saveBackup(map);
+}
+
+function restorePath(file, entry) {
+  if (entry.kind === 'missing') {
+    fs.rmSync(file, { force: true });
+  } else {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, Buffer.from(entry.content, 'base64'));
+    try { fs.chmodSync(file, entry.mode); } catch (_) {}
+  }
+}
+
+function mergeValue(previous, next) {
+  if (Array.isArray(next)) {
+    return [...new Set([...(Array.isArray(previous) ? previous : []), ...next])];
+  }
+  if (next && typeof next === 'object') {
+    const base = previous && typeof previous === 'object' && !Array.isArray(previous) ? previous : {};
+    const out = { ...base };
+    for (const key of Object.keys(next)) out[key] = mergeValue(out[key], next[key]);
+    return out;
+  }
+  return next;
+}
+
+function writeJsonMerged(file, payload) {
+  const dest = target(file);
+  backupPath(dest);
+  let existing = {};
+  try { existing = JSON.parse(fs.readFileSync(dest, 'utf8')); } catch (_) {}
+  existing.policies = { ...(existing.policies || {}) };
+  for (const [name, value] of Object.entries(payload.policies || {})) {
+    existing.policies[name] = mergeValue(existing.policies[name], value);
+  }
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.writeFileSync(dest, JSON.stringify(existing, null, 2) + '\n', 'utf8');
+}
+
+function readPlist(file) {
+  if (!fs.existsSync(file)) return {};
+  const result = spawnSync('plutil', ['-convert', 'json', '-o', '-', file], { encoding: 'utf8' });
+  if (result.status !== 0) return {};
+  try { return JSON.parse(result.stdout); } catch (_) { return {}; }
+}
+
+function writePlist(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const result = spawnSync('plutil', ['-convert', 'xml1', '-o', file, '-'], {
+    input: JSON.stringify(data),
+    encoding: 'utf8',
+  });
+  if (result.status === 0) return;
+  // Fallback for systems without plutil: still valid XML, but cannot merge.
+  fs.writeFileSync(file, chromePlist(), 'utf8');
+}
+
 function esc(value) {
   return String(value)
     .replace(/&/g, '&amp;')
@@ -67,30 +171,10 @@ ${block}
   <array>
 ${allow}
   </array>
+  <key>DnsOverHttpsMode</key><integer>1</integer>
 </dict>
 </plist>
 `;
-}
-
-function writeJsonMerged(file, payload) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  let existing = {};
-  try { existing = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) {}
-  existing.policies = Object.assign({}, existing.policies || {}, payload.policies || {});
-  fs.writeFileSync(file, JSON.stringify(existing, null, 2) + '\n', 'utf8');
-}
-
-function removeJsonKeys(file, keys) {
-  try {
-    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (!data.policies) return false;
-    for (const key of keys) delete data.policies[key];
-    if (!Object.keys(data.policies).length) delete data.policies;
-    fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n', 'utf8');
-    return true;
-  } catch (_) {
-    return false;
-  }
 }
 
 function macPaths() {
@@ -100,6 +184,7 @@ function macPaths() {
       path.join(managed, 'com.google.Chrome.plist'),
       path.join(managed, 'com.brave.Browser.plist'),
       path.join(managed, 'com.microsoft.edgemac.plist'),
+      path.join(managed, 'org.mozilla.firefox.plist'),
     ],
     firefox: [
       '/Library/Application Support/Mozilla/policies.json',
@@ -130,34 +215,39 @@ function winFirefoxPath() {
   return path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Mozilla Firefox', 'distribution', 'policies.json');
 }
 
-function regAdd(key, index, value) {
-  const result = spawnSync('reg', ['add', key, '/v', String(index), '/t', 'REG_SZ', '/d', value, '/f'], {
-    encoding: 'utf8',
-    timeout: 10000,
-  });
-  return result.status === 0;
+function regQuery(key) {
+  const result = spawnSync('reg', ['query', key], { encoding: 'utf8' });
+  return result.status === 0 ? (result.stdout || '') : '';
 }
 
-function installWindowsPolicies(notes) {
-  const keys = [
-    'HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\URLBlocklist',
-    'HKLM\\SOFTWARE\\Policies\\BraveSoftware\\Brave\\URLBlocklist',
-    'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\URLBlocklist',
-  ];
-  let ok = false;
-  for (const key of keys) {
-    let good = true;
-    SHORTS_URLS.forEach((url, i) => { if (!regAdd(key, i + 1, url)) good = false; });
-    if (good) { ok = true; notes.push(`policy written: ${key}`); }
-    else notes.push(`policy needs admin: ${key}`);
+function regAdd(key, name, value) {
+  return spawnSync('reg', ['add', key, '/v', String(name), '/t', 'REG_SZ', '/d', value, '/f'], {
+    encoding: 'utf8',
+    timeout: 10000,
+  }).status === 0;
+}
+
+function backupReg(key) {
+  const map = loadBackup();
+  const marker = `reg:${key}`;
+  if (!map[marker]) {
+    map[marker] = { kind: 'reg', output: regQuery(key) };
+    saveBackup(map);
   }
-  if (!ok) notes.push('tip: run install.js from an elevated terminal on Windows');
-  try {
-    writeJsonMerged(winFirefoxPath(), FIREFOX_POLICY);
-    notes.push('policy written: Firefox');
-  } catch (err) {
-    notes.push(`policy skipped: Firefox (${err.message})`);
+}
+
+function parseRegValues(output) {
+  const values = [];
+  for (const line of String(output || '').split(/\r?\n/)) {
+    const match = line.match(/^\s*([A-Za-z0-9_]+)\s+REG_SZ\s+(.*)$/);
+    if (match) values.push({ name: match[1], data: match[2].trim() });
   }
+  return values;
+}
+
+function restoreReg(key, entry) {
+  spawnSync('reg', ['delete', key, '/f'], { stdio: 'ignore' });
+  for (const value of parseRegValues(entry.output)) regAdd(key, value.name, value.data);
 }
 
 function installPolicies() {
@@ -165,64 +255,36 @@ function installPolicies() {
   if (process.platform === 'darwin') {
     const paths = macPaths();
     for (const file of paths.plists) {
-      try {
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, chromePlist(), 'utf8');
-        notes.push(`policy written: ${path.basename(file)}`);
-      } catch (err) {
-        notes.push(`policy needs admin: ${file}`);
-      }
+      const dest = target(file);
+      backupPath(dest);
+      const data = readPlist(dest);
+      data.URLBlocklist = mergeValue(data.URLBlocklist, SHORTS_URLS);
+      data.URLAllowlist = mergeValue(data.URLAllowlist, ALLOW_URLS);
+      data.DnsOverHttpsMode = 1;
+      writePlist(dest, data);
+      notes.push(`policy written: ${path.basename(dest)}`);
     }
     for (const file of paths.firefox) {
-      try { writeJsonMerged(file, FIREFOX_POLICY); notes.push(`policy written: ${file}`); }
-      catch (err) { notes.push(`policy skipped: ${file}`); }
+      writeJsonMerged(file, FIREFOX_POLICY);
+      notes.push(`policy written: ${target(file)}`);
     }
   } else if (process.platform === 'linux') {
     const paths = linuxPaths();
     const payload = { URLBlocklist: SHORTS_URLS, URLAllowlist: ALLOW_URLS };
     for (const file of paths.chromeJson) {
-      try {
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, JSON.stringify(payload, null, 2) + '\n', 'utf8');
-        notes.push(`policy written: ${file}`);
-      } catch (err) {
-        notes.push(`policy needs admin: ${file}`);
-      }
+      const dest = target(file);
+      backupPath(dest);
+      let existing = {};
+      try { existing = JSON.parse(fs.readFileSync(dest, 'utf8')); } catch (_) {}
+      existing.URLBlocklist = mergeValue(existing.URLBlocklist, SHORTS_URLS);
+      existing.URLAllowlist = mergeValue(existing.URLAllowlist, ALLOW_URLS);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, JSON.stringify(existing, null, 2) + '\n', 'utf8');
+      notes.push(`policy written: ${dest}`);
     }
     for (const file of paths.firefox) {
-      try { writeJsonMerged(file, FIREFOX_POLICY); notes.push(`policy written: ${file}`); }
-      catch (err) { notes.push(`policy skipped: ${file}`); }
-    }
-  } else if (process.platform === 'win32') {
-    installWindowsPolicies(notes);
-  } else {
-    notes.push('policy install not supported on this platform; hosts blocking still works');
-  }
-  return notes;
-}
-
-function uninstallPolicies() {
-  const notes = [];
-  if (process.platform === 'darwin') {
-    const paths = macPaths();
-    for (const file of paths.plists) {
-      try {
-        if (fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('blockio-managed')) {
-          fs.unlinkSync(file);
-          notes.push(`policy removed: ${path.basename(file)}`);
-        }
-      } catch (_) {}
-    }
-    for (const file of paths.firefox) {
-      if (removeJsonKeys(file, ['WebsiteFilter', 'DNSOverHTTPS'])) notes.push(`policy removed: ${file}`);
-    }
-  } else if (process.platform === 'linux') {
-    const paths = linuxPaths();
-    for (const file of paths.chromeJson) {
-      try { fs.unlinkSync(file); notes.push(`policy removed: ${file}`); } catch (_) {}
-    }
-    for (const file of paths.firefox) {
-      if (removeJsonKeys(file, ['WebsiteFilter', 'DNSOverHTTPS'])) notes.push(`policy removed: ${file}`);
+      writeJsonMerged(file, FIREFOX_POLICY);
+      notes.push(`policy written: ${target(file)}`);
     }
   } else if (process.platform === 'win32') {
     const keys = [
@@ -231,11 +293,42 @@ function uninstallPolicies() {
       'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\URLBlocklist',
     ];
     for (const key of keys) {
-      const result = spawnSync('reg', ['delete', key, '/f'], { encoding: 'utf8', timeout: 10000 });
-      if (result.status === 0) notes.push(`policy removed: ${key}`);
+      backupReg(key);
+      let good = true;
+      SHORTS_URLS.forEach((url, i) => { if (!regAdd(key, i + 1, url)) good = false; });
+      notes.push(good ? `policy written: ${key}` : `policy needs admin: ${key}`);
     }
-    if (removeJsonKeys(winFirefoxPath(), ['WebsiteFilter', 'DNSOverHTTPS'])) notes.push('policy removed: Firefox');
+    if (notes.some((note) => note.includes('needs admin'))) {
+      notes.push('tip: run install.js from an elevated terminal on Windows');
+    }
+    writeJsonMerged(winFirefoxPath(), FIREFOX_POLICY);
+    notes.push('policy written: Firefox');
+  } else {
+    notes.push('policy install not supported on this platform; hosts blocking still works');
   }
+  return notes;
+}
+
+// Restore exactly what was there before blockio touched it. If we never
+// touched a file, leave it alone — that protects an existing limi install.
+function uninstallPolicies() {
+  const map = loadBackup();
+  const notes = [];
+  for (const [key, entry] of Object.entries(map)) {
+    try {
+      if (key.startsWith('file:')) {
+        restorePath(key.slice('file:'.length), entry);
+        notes.push(`policy restored: ${path.basename(key)}`);
+      } else if (key.startsWith('reg:')) {
+        restoreReg(key.slice('reg:'.length), entry);
+        notes.push(`policy restored: ${key.slice('reg:'.length)}`);
+      }
+    } catch (err) {
+      notes.push(`policy restore failed: ${err.message}`);
+    }
+  }
+  if (!notes.length) notes.push('no blockio policy changes to undo');
+  fs.rmSync(backupFile(), { force: true });
   return notes;
 }
 
@@ -243,6 +336,7 @@ module.exports = {
   SHORTS_URLS,
   ALLOW_URLS,
   FIREFOX_POLICY,
+  target,
   chromePlist,
   installPolicies,
   uninstallPolicies,

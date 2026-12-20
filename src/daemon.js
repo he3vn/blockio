@@ -6,13 +6,16 @@ const { todayKey, midnightTimestamp } = require('./time');
 
 const TICK_MS = 2000;
 
-function freshState(cfg, now, dateKey) {
+function freshState(cfg, now, dateKey, previous = {}) {
   const midnight = midnightTimestamp(new Date(now * 1000));
+  const focusEndsAt = cfg.mode === 'focus' && Number(previous.focusEndsAt) > now
+    ? Number(previous.focusEndsAt)
+    : 0;
   return {
     date: dateKey,
     lastTick: now,
     budgetStartedAt: cfg.mode === 'budget' ? now : midnight,
-    focusEndsAt: 0,
+    focusEndsAt,
     phase: 'open',
     usedSeconds: 0,
   };
@@ -21,7 +24,7 @@ function freshState(cfg, now, dateKey) {
 function computeTick(cfg, state, now) {
   const dateKey = todayKey(new Date(now * 1000));
   if (state.date !== dateKey) {
-    state = freshState(cfg, now, dateKey);
+    state = freshState(cfg, now, dateKey, state);
   }
 
   const lastTick = Number(state.lastTick || now);
@@ -41,7 +44,6 @@ function computeTick(cfg, state, now) {
       cfg.mode = 'off';
       state.focusEndsAt = 0;
       action = 'focus ended';
-      cfgStore.saveConfig(cfg);
     }
   } else if (cfg.mode === 'budget') {
     if (!state.budgetStartedAt) state.budgetStartedAt = midnightTimestamp(new Date(now * 1000));
@@ -75,9 +77,16 @@ function tick() {
     cfgStore.log(`hosts warning: ${hostResult.error}`);
   }
 
+  let configChanged = Boolean(result.action);
+  if (Number(cfg.pausedUntil) && Number(cfg.pausedUntil) <= now) {
+    cfg.pausedUntil = 0;
+    configChanged = true;
+    cfgStore.log('pause ended');
+  }
   if (result.action) cfgStore.log(result.action);
+  if (configChanged) cfgStore.saveConfig(cfg);
   cfgStore.saveState(state);
-  return { ...result, hostResult };
+  return { ...result, cfg, hostResult };
 }
 
 function startDaemon() {

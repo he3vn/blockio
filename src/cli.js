@@ -41,15 +41,14 @@ function fail(message) {
 
 function toggleList(command, domains) {
   const cfg = cfgStore.loadConfig();
-  const list = cfg[command];
-  if (!list) return fail(`unknown list: ${command}`);
+  if (!cfg[command]) return fail(`unknown list: ${command}`);
   const normalized = domains.map(cfgStore.normalizeDomain).filter(Boolean);
   if (!normalized.length) return fail('give at least one site');
   for (const domain of normalized) {
     for (const key of ['limited', 'always', 'allow']) {
       cfg[key] = cfg[key].filter((d) => d !== domain);
     }
-    list.push(domain);
+    cfg[command].push(domain);
     console.log(`blockio: ${domain} -> ${command}`);
   }
   cfgStore.saveConfig(cfg);
@@ -93,9 +92,8 @@ function cmdBudget(args) {
   if (!args.length || args[0] === 'status') return cmdStatus();
   if (args[0] === 'off') return cmdOff();
   if (args[0] === 'on') {
+    setMode('budget', undefined, { budgetStartedAt: Math.floor(Date.now() / 1000) });
     const cfg = cfgStore.loadConfig();
-    cfg.mode = 'budget';
-    cfgStore.saveConfig(cfg);
     console.log(`blockio: daily budget on (${formatDuration(cfg.budgetSeconds)}/day)`);
     return 0;
   }
@@ -206,6 +204,7 @@ function cmdPolicy(args) {
 
 function internalWriteHosts() {
   const payload = JSON.parse(fs.readFileSync(0, 'utf8'));
+  if (payload.file !== hosts.hostsPath()) return fail('refusing to write a non-hosts file');
   hosts.directWrite(payload.file, payload.text);
   return 0;
 }

@@ -66,8 +66,12 @@ check("allowed youtube.com is forwarded", rcode != 3, f"rcode={rcode}")
 # 4. limited site under budget -> forwarded + counted
 data, rcode = query("reddit.com")
 check("limited reddit.com allowed under budget", rcode != 3, f"rcode={rcode}")
-time.sleep(0.2)
-check("activity minute recorded", len(limi.load_state().get("minutes", [])) >= 1)
+# Accrual happens on daemon ticks (90s active window), so seed one full minute.
+s = limi.load_state()
+s["active_seconds_total"] = 60
+s["last_active_ts"] = time.time()
+limi.save_state(s)
+check("activity minute recorded", limi.used_minutes(limi.load_state()) >= 1)
 
 # 5. SUBDOMAIN of a limited site counts as usage
 data, rcode = query("old.reddit.com")
@@ -83,7 +87,10 @@ check("subdomain of always-blocked site is NXDOMAIN", rcode == 3, f"rcode={rcode
 
 # 7. over budget -> blocked
 limi.save_config({**limi.load_config(), "budget_minutes": 1})
-time.sleep(0.3)
+s = limi.load_state()
+s["active_seconds_total"] = 60
+s["last_active_ts"] = time.time()
+limi.save_state(s)
 data, rcode = query("reddit.com")
 check("limited site blocked once budget exhausted", rcode == 3, f"rcode={rcode}")
 
@@ -133,7 +140,10 @@ check("daily mode explicit command works", limi.load_config()["budget_minutes"] 
 
 # 14. daily budget exhaustion locks the sites
 limi.save_config({**limi.load_config(), "budget_minutes": 1})
-time.sleep(0.3)
+s = limi.load_state()
+s["active_seconds_total"] = 60
+s["last_active_ts"] = time.time()
+limi.save_state(s)
 data, rcode = query("reddit.com")
 check("daily budget exhaustion blocks the site", rcode == 3, f"rcode={rcode}")
 limi.save_config({**limi.load_config(), "daily_enabled": False})

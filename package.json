@@ -1,12 +1,15 @@
 {
   "name": "blockio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A tiny cross-platform terminal website blocker with daily budget and focus modes.",
   "bin": {
     "blockio": "./bin/blockio.js"
   },
   "scripts": {
-    "test": "node scripts/test.js",
+    "test": "node scripts/test.js && node scripts/test-install.js && node scripts/run-limi-test.js",
+    "test:unit": "node scripts/test.js",
+    "test:install": "node scripts/test-install.js",
+    "test:limi": "node scripts/run-limi-test.js",
     "install:cli": "node install.js"
   },
   "engines": {

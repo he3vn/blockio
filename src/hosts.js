@@ -10,6 +10,7 @@ const BEGIN = '# BEGIN blockio-managed — do not edit';
 const END = '# END blockio-managed';
 
 function hostsPath() {
+  if (process.env.BLOCKIO_HOSTS_FILE) return path.resolve(process.env.BLOCKIO_HOSTS_FILE);
   if (process.platform === 'win32') {
     return path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'drivers', 'etc', 'hosts');
   }
@@ -24,14 +25,14 @@ function variants(domain) {
 }
 
 function stripManaged(text) {
-  const out = [];
-  let skip = false;
-  for (const line of text.split(/\r?\n/)) {
-    if (line.trim() === BEGIN) { skip = true; continue; }
-    if (line.trim() === END) { skip = false; continue; }
-    if (!skip) out.push(line);
-  }
-  return out.join('\n');
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trim() === BEGIN);
+  if (start < 0) return text;
+  const end = lines.findIndex((line, i) => i > start && line.trim() === END);
+  // A half-written block is left untouched rather than eating unrelated lines.
+  if (end < 0) return text;
+  lines.splice(start, end - start + 1);
+  return lines.join('\n');
 }
 
 function buildManagedBlock(domains) {
@@ -106,6 +107,7 @@ function applyHosts(cfg, blocked) {
 }
 
 function flushDNS() {
+  if (process.env.BLOCKIO_HOSTS_FILE) return;
   const commands = process.platform === 'darwin'
     ? [['dscacheutil', ['-flushcache']], ['killall', ['-HUP', 'mDNSResponder']]]
     : process.platform === 'linux'

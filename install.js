@@ -4,14 +4,29 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn, spawnSync } = require('child_process');
+const { spawnSync } = require('child_process');
 
 const NODE = process.execPath;
 const ARGS = process.argv.slice(2);
+const VERSION = '0.1.1';
 const REPO_URL = 'https://github.com/he3vn/blockio.git';
-const TARBALL = 'https://github.com/he3vn/blockio/archive/refs/heads/main.tar.gz';
+const REPO_REF = 'v0.1.1';
+const TARBALL = `https://github.com/he3vn/blockio/archive/refs/tags/${REPO_REF}.tar.gz`;
 const IS_WIN = process.platform === 'win32';
-const VERSION = '0.1.0';
+
+function argValue(name) {
+  const i = ARGS.indexOf(name);
+  return i >= 0 && i + 1 < ARGS.length ? ARGS[i + 1] : null;
+}
+
+const CONFIG_ARG = argValue('--config');
+const HOME_ARG = argValue('--home');
+const USER_ARG = argValue('--user');
+const STAGE_ARG = argValue('--install-stage');
+
+if (CONFIG_ARG) process.env.BLOCKIO_HOME = CONFIG_ARG;
+if (HOME_ARG) process.env.BLOCKIO_USER_HOME = HOME_ARG;
+if (USER_ARG) process.env.BLOCKIO_USER = USER_ARG;
 
 function say(msg) { console.log(`▸ ${msg}`); }
 function ok(msg) { console.log(`✓ ${msg}`); }
@@ -25,8 +40,8 @@ function usage() {
   node install.js --uninstall  remove blockio (keeps config)
   node install.js --help       show this message
 
-One-line install:
-  curl -fsSL https://raw.githubusercontent.com/he3vn/blockio/main/install.js | sudo node -
+One-line install (pinned):
+  curl -fsSL https://raw.githubusercontent.com/he3vn/blockio/v0.1.1/install.js -o blockio-install.js && sudo node blockio-install.js
 `);
 }
 
@@ -43,6 +58,7 @@ function homeForUser(user) {
 }
 
 function realHome() {
+  if (process.env.BLOCKIO_USER_HOME) return path.resolve(process.env.BLOCKIO_USER_HOME);
   const sudoUser = process.env.SUDO_USER;
   if (sudoUser === 'root') return process.platform === 'darwin' ? '/var/root' : '/root';
   if (sudoUser) return homeForUser(sudoUser) || os.homedir();
@@ -61,8 +77,11 @@ function configDir() {
   return path.join(process.env.XDG_CONFIG_HOME || path.join(realHome(), '.config'), 'blockio');
 }
 
+// Runtime code lives in a root-owned location. Only config/state is user-owned.
 function appDir() {
-  return path.join(dataDir(), 'blockio');
+  if (process.env.BLOCKIO_APP_DIR) return path.resolve(process.env.BLOCKIO_APP_DIR);
+  if (IS_WIN) return path.join(process.env.ProgramFiles || 'C:\\Program Files', 'blockio');
+  return '/usr/local/lib/blockio';
 }
 
 function hasSource(dir) {
@@ -71,12 +90,11 @@ function hasSource(dir) {
     fs.existsSync(path.join(dir, 'install.js'));
 }
 
-const localSource = hasSource(__dirname) ? __dirname : (hasSource(process.cwd()) ? process.cwd() : null);
-
 function skipCopy(name) {
   return name === '.git' || name === 'node_modules' || name === '__pycache__' ||
     name === 'config.json' || name === 'state.json' || name === 'blockio.log' ||
-    name === '.DS_Store' || name.endsWith('.pyc') || name.endsWith('.tmp');
+    name === 'policy-backup.json' || name === '.DS_Store' ||
+    name.endsWith('.pyc') || name.endsWith('.tmp');
 }
 
 function copyDir(from, to) {
@@ -95,8 +113,8 @@ function copyDir(from, to) {
 
 function downloadSource(dest) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'blockio-src-'));
-  say('downloading blockio source');
-  const clone = spawnSync('git', ['clone', '--depth', '1', REPO_URL, tmp], { stdio: 'inherit' });
+  say(`downloading blockio ${REPO_REF}`);
+  const clone = spawnSync('git', ['clone', '--depth', '1', '--branch', REPO_REF, REPO_URL, tmp], { stdio: 'inherit' });
   if (clone.status !== 0 || !hasSource(tmp)) {
     const archive = path.join(tmp, 'blockio.tar.gz');
     const curl = spawnSync('curl', ['-fsSL', TARBALL, '-o', archive], { stdio: 'inherit' });
@@ -108,6 +126,12 @@ function downloadSource(dest) {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
+let localSource = null;
+if (STAGE_ARG && hasSource(STAGE_ARG)) localSource = STAGE_ARG;
+else if (hasSource(__dirname)) localSource = __dirname;
+// Deliberately no process.cwd() fallback: `curl | node` must not pick up
+// whatever project happens to be in the current directory.
+
 function ensureSource() {
   const dest = appDir();
   const marker = path.join(dest, '.blockio-installed');
@@ -116,7 +140,6 @@ function ensureSource() {
   const isSameSource = localSource && path.resolve(localSource) === path.resolve(dest);
 
   if (hasSource(dest) && (installedVersion === VERSION || isSameSource)) return dest;
-
   fs.mkdirSync(dest, { recursive: true });
   if (localSource && !isSameSource) copyDir(localSource, dest);
   else if (!isSameSource) downloadSource(dest);
@@ -124,20 +147,41 @@ function ensureSource() {
   return dest;
 }
 
+function hardenRuntime(root) {
+  if (!isElevated() || process.env.BLOCKIO_APP_DIR) return;
+  const group = process.platform === 'darwin' ? 'wheel' : 'root';
+  spawnSync('chown', ['-R', `root:${group}`, root], { stdio: 'ignore' });
+  spawnSync('chmod', ['-R', 'go-w', root], { stdio: 'ignore' });
+}
+
 function isElevated() {
   if (IS_WIN) return spawnSync('net', ['session'], { stdio: 'ignore' }).status === 0;
   return Boolean(process.getuid && process.getuid() === 0);
 }
 
-function elevate(script) {
-  if (isElevated()) return;
+function installManifest() {
+  return {
+    configDir: configDir(),
+    home: realHome(),
+    user: process.env.BLOCKIO_USER || process.env.SUDO_USER || os.userInfo().username,
+  };
+}
 
+function stageSource() {
+  const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'blockio-stage-'));
+  if (localSource) copyDir(localSource, stage);
+  else downloadSource(stage);
+  fs.writeFileSync(path.join(stage, '.blockio-stage.json'), JSON.stringify(installManifest(), null, 2) + '\n', 'utf8');
+  return stage;
+}
+
+function runPrivileged(script, privilegedArgs) {
   if (IS_WIN) {
-    const list = [script, ...ARGS].map((value) => `"${String(value).replace(/"/g, '\\"')}"`).join(',');
+    const list = [script, ...privilegedArgs].map((value) => `"${String(value).replace(/"/g, '\\"')}"`).join(',');
     const ps = `Start-Process -FilePath "${NODE}" -ArgumentList ${list} -Verb RunAs -Wait`;
     say('Windows needs an elevated terminal for the watchdog');
     const result = spawnSync('powershell', ['-NoProfile', '-Command', ps], { stdio: 'inherit' });
-    process.exit(result.status === 0 ? 0 : 1);
+    return result.status === 0 ? 0 : 1;
   }
 
   let tty = null;
@@ -145,18 +189,41 @@ function elevate(script) {
   const opts = { stdio: [tty || 'ignore', 'inherit', 'inherit'] };
   let result = spawnSync('sudo', [
     '-p', 'blockio needs admin once to install the watchdog: ',
-    NODE, script, ...ARGS,
+    NODE, script, ...privilegedArgs,
   ], opts);
   if (tty) { try { fs.closeSync(tty); } catch (_) {} }
 
   if (!result || result.status !== 0) {
-    result = spawnSync('pkexec', [NODE, script, ...ARGS], { stdio: 'inherit' });
+    result = spawnSync('pkexec', [NODE, script, ...privilegedArgs], { stdio: 'inherit' });
   }
   if (!result || result.status !== 0) {
     warn('admin access needed — re-run with: sudo node install.js');
-    process.exit(1);
+    return 1;
   }
-  process.exit(0);
+  return 0;
+}
+
+function elevateForInstall() {
+  if (process.env.BLOCKIO_SKIP_ELEVATE || isElevated()) return;
+  const stage = stageSource();
+  const manifest = JSON.parse(fs.readFileSync(path.join(stage, '.blockio-stage.json'), 'utf8'));
+  const args = ['--install-stage', stage, '--config', manifest.configDir, '--home', manifest.home, '--user', manifest.user];
+  const status = runPrivileged(path.join(stage, 'install.js'), args);
+  fs.rmSync(stage, { recursive: true, force: true });
+  process.exit(status);
+}
+
+function elevateForUninstall() {
+  if (process.env.BLOCKIO_SKIP_ELEVATE || isElevated()) return;
+  const manifest = installManifest();
+  const args = [
+    '--uninstall',
+    '--config', manifest.configDir,
+    '--home', manifest.home,
+    '--user', manifest.user,
+  ];
+  const status = runPrivileged(path.join(appDir(), 'install.js'), args);
+  process.exit(status);
 }
 
 function loadModules(root) {
@@ -167,20 +234,31 @@ function loadModules(root) {
   };
 }
 
-function fixOwnership(root) {
-  const sudoUser = process.env.SUDO_USER;
-  if (!sudoUser || IS_WIN) return;
-  const group = process.platform === 'darwin' ? 'staff' : sudoUser;
-  spawnSync('chown', ['-R', `${sudoUser}:${group}`, root, configDir()], { stdio: 'ignore' });
+function fixOwnership() {
+  const user = process.env.BLOCKIO_USER || process.env.SUDO_USER;
+  if (!user || IS_WIN) return;
+  const group = process.platform === 'darwin' ? 'staff' : user;
+  spawnSync('chown', ['-R', `${user}:${group}`, configDir()], { stdio: 'ignore' });
 }
 
 function installShim(cli) {
+  if (process.env.BLOCKIO_SKIP_SHIM) return;
+  const writeShim = (target, body, mode) => {
+    const backup = `${target}.blockio-backup`;
+    if (fs.existsSync(target) && !fs.existsSync(backup)) {
+      fs.copyFileSync(target, backup);
+      try { fs.chmodSync(backup, fs.statSync(target).mode); } catch (_) {}
+    }
+    fs.writeFileSync(target, body, 'utf8');
+    fs.chmodSync(target, mode);
+    ok(`installed ${target}`);
+  };
+
   if (IS_WIN) {
     const dir = path.join(dataDir(), 'bin');
     fs.mkdirSync(dir, { recursive: true });
     const target = path.join(dir, 'blockio.cmd');
-    fs.writeFileSync(target, `@echo off\r\n"${NODE}" "${cli}" %*\r\n`, 'utf8');
-    ok(`installed ${target}`);
+    writeShim(target, `@echo off\r\n"${NODE}" "${cli}" %*\r\n`, 0o644);
     const current = process.env.PATH || '';
     if (!current.toLowerCase().includes(dir.toLowerCase())) {
       spawnSync('setx', ['PATH', `${current};${dir}`], { stdio: 'ignore' });
@@ -193,10 +271,7 @@ function installShim(cli) {
     try {
       fs.mkdirSync(dir, { recursive: true });
       fs.accessSync(dir, fs.constants.W_OK);
-      const target = path.join(dir, 'blockio');
-      fs.writeFileSync(target, `#!/bin/sh\n# blockio launcher\nexec "${NODE}" "${cli}" "$@"\n`, 'utf8');
-      fs.chmodSync(target, 0o755);
-      ok(`installed ${target}`);
+      writeShim(path.join(dir, 'blockio'), `#!/bin/sh\n# blockio launcher\nexec "${NODE}" "${cli}" "$@"\n`, 0o755);
       if (dir.includes('.local')) warn(`ensure ${dir} is in your PATH`);
       return;
     } catch (_) {}
@@ -214,6 +289,7 @@ function xml(value) {
 }
 
 function installDaemon(cli, cfg) {
+  if (process.env.BLOCKIO_SKIP_DAEMON) return;
   if (process.platform === 'darwin') {
     const file = '/Library/LaunchDaemons/io.blockio.agent.plist';
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -251,6 +327,7 @@ function installDaemon(cli, cfg) {
 }
 
 function removeDaemon() {
+  if (process.env.BLOCKIO_SKIP_DAEMON) return;
   if (process.platform === 'darwin') {
     const file = '/Library/LaunchDaemons/io.blockio.agent.plist';
     spawnSync('launchctl', ['bootout', 'system/io.blockio.agent'], { stdio: 'ignore' });
@@ -265,39 +342,39 @@ function removeDaemon() {
   }
 }
 
-function startNow(cli, cfg) {
-  const child = spawn(NODE, [cli, 'daemon'], {
-    detached: true,
-    stdio: 'ignore',
-    env: { ...process.env, BLOCKIO_HOME: cfg },
-  });
-  child.unref();
-  ok('watchdog running');
-}
-
 function removeShims() {
+  if (process.env.BLOCKIO_SKIP_SHIM) return;
   if (IS_WIN) {
-    fs.rmSync(path.join(dataDir(), 'bin', 'blockio.cmd'), { force: true });
+    const target = path.join(dataDir(), 'bin', 'blockio.cmd');
+    const backup = `${target}.blockio-backup`;
+    if (fs.existsSync(backup)) fs.renameSync(backup, target);
+    else fs.rmSync(target, { force: true });
   } else {
     for (const target of ['/usr/local/bin/blockio', path.join(realHome(), '.local', 'bin', 'blockio')]) {
-      try { fs.rmSync(target, { force: true }); ok(`removed ${target}`); } catch (_) {}
+      const backup = `${target}.blockio-backup`;
+      if (fs.existsSync(backup)) {
+        fs.renameSync(backup, target);
+      } else {
+        try { fs.rmSync(target, { force: true }); ok(`removed ${target}`); } catch (_) {}
+      }
     }
   }
 }
 
 function install() {
-  const root = ensureSource();
-  process.env.BLOCKIO_HOME = configDir();
-  elevate(path.join(root, 'install.js'));
+  elevateForInstall();
 
+  const root = ensureSource();
+  hardenRuntime(root);
   const cli = path.join(root, 'bin', 'blockio.js');
   const cfg = configDir();
   const { cfgStore, policies } = loadModules(root);
   cfgStore.loadConfig();
-  fixOwnership(root);
+  fixOwnership();
   fs.writeFileSync(path.join(root, '.blockio-installed'), `${VERSION}\n`, 'utf8');
 
   ok(`config ready: ${cfgStore.configPath()}`);
+  ok(`runtime installed: ${root}`);
   installShim(cli);
   installDaemon(cli, cfg);
 
@@ -307,16 +384,20 @@ function install() {
     for (const note of policies.installPolicies()) console.log(`  ${note}`);
   }
 
-  startNow(cli, cfg);
   ok('blockio is ready');
-  console.log('\nFirst-run help:\n');
-  spawnSync(NODE, [cli], { stdio: 'inherit' });
+  if (!process.env.BLOCKIO_SKIP_HELP) {
+    console.log('\nFirst-run help:\n');
+    spawnSync(NODE, [cli], { stdio: 'inherit' });
+  }
 }
 
 function uninstall() {
-  const root = ensureSource();
-  process.env.BLOCKIO_HOME = configDir();
-  elevate(path.join(root, 'install.js'));
+  const root = appDir();
+  if (!hasSource(root)) {
+    warn(`blockio is not installed at ${root}`);
+    return;
+  }
+  elevateForUninstall();
 
   const { cfgStore, policies, hosts } = loadModules(root);
   removeDaemon();
@@ -329,12 +410,31 @@ function uninstall() {
   for (const note of policies.uninstallPolicies()) console.log(`  ${note}`);
 
   const marker = path.join(root, '.blockio-installed');
-  if (fs.existsSync(marker) && path.resolve(root) !== path.resolve(__dirname)) {
-    fs.rmSync(root, { recursive: true, force: true });
+  if (fs.existsSync(marker) && !process.env.BLOCKIO_KEEP_APP_DIR) {
+    try {
+      fs.rmSync(root, { recursive: true, force: true });
+      ok('removed runtime');
+    } catch (err) {
+      warn(`could not remove runtime: ${err.message}`);
+    }
   }
   console.log(`blockio: uninstalled. Config kept at ${cfgStore.configDir()}`);
 }
 
-if (ARGS.includes('--help') || ARGS.includes('-h')) usage();
-else if (ARGS.includes('--uninstall')) uninstall();
-else install();
+function main() {
+  if (ARGS.includes('--help') || ARGS.includes('-h')) usage();
+  else if (ARGS.includes('--uninstall')) uninstall();
+  else install();
+}
+
+if (require.main === module) main();
+
+module.exports = {
+  appDir,
+  configDir,
+  ensureSource,
+  hasSource,
+  install,
+  uninstall,
+  usage,
+};

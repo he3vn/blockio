@@ -18,6 +18,7 @@ function homeForUser(user) {
 
 // When install.js is re-executed with sudo, keep using the invoking user's paths.
 function realHome() {
+  if (process.env.BLOCKIO_USER_HOME) return path.resolve(process.env.BLOCKIO_USER_HOME);
   const sudoUser = process.env.SUDO_USER;
   if (sudoUser === 'root') return process.platform === 'darwin' ? '/var/root' : '/root';
   if (sudoUser) return homeForUser(sudoUser) || os.homedir();
