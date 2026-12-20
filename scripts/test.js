@@ -180,6 +180,10 @@ assert(pausedCrossing.state.budgetStartedAt <= now);
 // renderHosts on empty original file must not prepend leading blank lines.
 assert(!hosts.renderHosts('', ['x.com']).startsWith('\n'));
 
+// normalizeDomain rejects invalid hostnames with spaces or special chars.
+assert.strictEqual(cfgStore.normalizeDomain('https://X.COM/home?a=1'), 'x.com');
+assert.strictEqual(cfgStore.normalizeDomain('bad domain'), '');
+
 // Runtime code is installed root-owned, not in the user's data dir.
 const installer = require('../install');
 if (process.platform !== 'win32') {

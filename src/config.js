@@ -103,7 +103,7 @@ function log(message) {
 }
 
 function normalizeDomain(value) {
-  return String(value || '')
+  const host = String(value || '')
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, '')
@@ -111,6 +111,7 @@ function normalizeDomain(value) {
     .split(/[/:?#]/)[0]
     .replace(/^\.+/, '')
     .replace(/\.+$/, '');
+  return /^[a-z0-9.-]+$/.test(host) ? host : '';
 }
 
 module.exports = {
