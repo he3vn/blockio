@@ -1,6 +1,6 @@
 <div align="center">
 
-[![version](https://img.shields.io/badge/version-0.1.0-7c3aed?style=for-the-badge)](package.json)
+[![version](https://img.shields.io/github/v/release/he3vn/blockio?style=for-the-badge&color=7c3aed)](https://github.com/he3vn/blockio/releases)
 [![platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-2563eb?style=for-the-badge)](install.js)
 [![license](https://img.shields.io/badge/license-MIT-16a34a?style=for-the-badge)](LICENSE)
 [![CI](https://github.com/he3vn/blockio/actions/workflows/ci.yml/badge.svg)](https://github.com/he3vn/blockio/actions/workflows/ci.yml)
