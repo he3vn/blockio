@@ -42,7 +42,7 @@ It installs the command, starts one watchdog, and prints a short help screen. Ru
 | `blockio focus 1h30m` | Lock the list for a focus sprint |
 | `blockio add reddit.com` | Add a site to the list |
 
-Small extras: `status`, `list`, `allow`, `always`, `remove`, `pause`, `resume`, `off`.
+Small extras: `status` (`--json` for scripts), `list`, `allow`, `always`, `remove`, `pause`, `resume`, `off`.
 
 Durations: `30s`, `3m`, `1h`, `1h30m`, `10hrs`. Bare numbers mean minutes.
 
