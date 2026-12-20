@@ -47,7 +47,8 @@ function buildManagedBlock(domains) {
 
 function renderHosts(original, domains) {
   const body = stripManaged(original || '').replace(/\s+$/, '');
-  return `${body}\n\n${buildManagedBlock(domains)}\n`;
+  const block = buildManagedBlock(domains);
+  return body ? `${body}\n\n${block}\n` : `${block}\n`;
 }
 
 function directWrite(file, text) {

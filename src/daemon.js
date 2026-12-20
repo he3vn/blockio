@@ -48,7 +48,7 @@ function computeTick(cfg, state, now) {
   } else if (cfg.mode === 'budget') {
     if (!state.budgetStartedAt) state.budgetStartedAt = midnightTimestamp(new Date(now * 1000));
     if (paused) {
-      state.budgetStartedAt += delta;
+      state.budgetStartedAt = Math.min(now, Number(state.budgetStartedAt) + delta);
     }
     usedSeconds = Math.max(0, now - Number(state.budgetStartedAt));
     blocked = usedSeconds >= Number(cfg.budgetSeconds || 0);
