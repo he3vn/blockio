@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>limi · daily time budget &amp; site blocker for macOS</title>
-  <meta name="description" content="limi: a daily time budget and DNS-level site blocker for macOS. Two states: open or locked until midnight.">
+  <title>blockio · daily time budget &amp; site blocker</title>
+  <meta name="description" content="blockio: a tiny terminal blocker for doomscrollers. Two states: open or locked until midnight.">
   <meta name="author" content="he3vn">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#ffffff">
@@ -145,7 +145,7 @@
   <p class="sr-only" aria-live="polite" data-live></p>
 
   <header class="hud">
-    <a class="hud__logo" href="#top" data-magnetic>limi<b>blocker</b></a>
+    <a class="hud__logo" href="#top" data-magnetic>block<b>io</b></a>
     <div class="hud__right">
       <nav class="tags" aria-label="Alphabet">
         <button class="tag" type="button" data-set="plus" aria-pressed="false" aria-label="+/- plus and minus"><span class="tag__t" aria-hidden="true">+</span><span class="tag__s" aria-hidden="true">/</span><span class="tag__f" aria-hidden="true">-</span></button>
@@ -166,10 +166,10 @@
     <section class="hero" id="top" aria-labelledby="hero-title">
       <canvas class="hero__field" role="img" aria-label="A generative field of cells that keeps changing: each cell shows one of the two signs of the selected alphabet."></canvas>
       <div class="hero__inner">
-        <p class="hero__kicker mono"><span>he3vn / macOS</span><span>daily site blocker</span></p>
-        <h1 class="hero__title" id="hero-title" aria-label="limi">
-          <span class="hero__line" aria-hidden="true"><span class="hero__word" data-split>limi</span></span>
-          <span class="hero__line hero__line--2" aria-hidden="true"><span class="hero__word" data-split>blocker</span></span>
+        <p class="hero__kicker mono"><span>he3vn / terminal</span><span>daily site blocker</span></p>
+        <h1 class="hero__title" id="hero-title" aria-label="blockio">
+          <span class="hero__line" aria-hidden="true"><span class="hero__word" data-split>block</span></span>
+          <span class="hero__line hero__line--2" aria-hidden="true"><span class="hero__word" data-split>io</span></span>
         </h1>
         <div class="hero__aside">
           <p class="hero__lede">10 minutes a day. Two states: open or locked.</p>
@@ -187,7 +187,7 @@
       <h2 class="label mono" id="concept-h"><span aria-hidden="true">01</span> Concept</h2>
       <p class="statement__lead" data-words>Every distracting site gets <b class="chip" data-chip="10 min/day">10 min/day</b> and <b class="chip chip--f" data-chip="locked at 0">locked at 0</b>.</p>
       <div class="statement__cols">
-        <p data-reveal>limi runs as a root LaunchDaemon on macOS with a local DNS proxy, scoped /etc/resolver rules, /etc/hosts enforcement, and DoH bootstrap blocking.</p>
+        <p data-reveal>blockio runs as a root watchdog with a local DNS proxy, scoped resolver rules, /etc/hosts enforcement, and DoH bootstrap blocking.</p>
         <p data-reveal>When your daily budget runs out, limited domains lock until local midnight. Work tools like Slack and allowed streams stay open; Shorts are blocked at the browser policy level.</p>
       </div>
     </section>
@@ -374,18 +374,18 @@
     <section class="trip" id="trip" data-mode="bin" aria-labelledby="trip-h">
       <div class="trip__head">
         <p class="label mono" aria-hidden="true"><span>06</span> In action</p>
-        <h2 class="trip__title" id="trip-h" aria-label="limi in action"><span data-split aria-hidden="true">limi</span></h2>
-        <p class="trip__sub">Running live on macOS as a KeepAlive LaunchDaemon (com.limi.agent). Tracks active DNS bursts, enforces a shared 10-minute daily budget across distracting sites, and locks until midnight.</p>
+        <h2 class="trip__title" id="trip-h" aria-label="blockio in action"><span data-split aria-hidden="true">blockio</span></h2>
+        <p class="trip__sub">Running live as a background watchdog. Tracks active DNS bursts, enforces a shared 10-minute daily budget across distracting sites, and locks until midnight.</p>
       </div>
 
       <div class="trip__photos">
         <figure class="ph ph--a" data-ph>
-          <div class="ph__in"><img src="SCR-20261220-plbw.png" alt="limi status output showing daily budget, used time, remaining time, and locked state" loading="lazy" decoding="async"></div>
-          <figcaption class="mono">limi status: daily budget tracking and lock state</figcaption>
+          <div class="ph__in"><img src="SCR-20261220-plbw.png" alt="blockio status output showing daily budget, used time, remaining time, and locked state" loading="lazy" decoding="async"></div>
+          <figcaption class="mono">blockio status: daily budget tracking and lock state</figcaption>
         </figure>
         <figure class="ph ph--b" data-ph>
-          <div class="ph__in"><img src="SCR-20261220-pldh.png" alt="limi CLI commands and usage output in terminal" loading="lazy" decoding="async"></div>
-          <figcaption class="mono">limi CLI: focus, daily, block, allow, status</figcaption>
+          <div class="ph__in"><img src="SCR-20261220-pldh.png" alt="blockio CLI commands and usage output in terminal" loading="lazy" decoding="async"></div>
+          <figcaption class="mono">blockio CLI: focus, daily, block, allow, status</figcaption>
         </figure>
       </div>
 
@@ -398,13 +398,13 @@
         <div class="limi-grid" id="limi-app-grid"></div>
       </div>
 
-      <dl class="specs mono" aria-label="About limi">
-        <div><dt>App</dt><dd>limi</dd></div>
+      <dl class="specs mono" aria-label="About blockio">
+        <div><dt>App</dt><dd>blockio</dd></div>
         <div><dt>Author</dt><dd>he3vn</dd></div>
-        <div><dt>Platform</dt><dd>macOS (LaunchDaemon + DNS proxy)</dd></div>
+        <div><dt>Platform</dt><dd>macOS / Linux / Windows</dd></div>
         <div><dt>Budget</dt><dd>10 min/day, resets at midnight</dd></div>
         <div><dt>Browser policy</dt><dd>YouTube Shorts blocked, YouTube kept</dd></div>
-        <div><dt>Source</dt><dd><a href="https://github.com/he3vn/limi" target="_blank" rel="noopener">github.com/he3vn/limi</a></dd></div>
+        <div><dt>Source</dt><dd><a href="https://github.com/he3vn/blockio" target="_blank" rel="noopener">github.com/he3vn/blockio</a></dd></div>
       </dl>
     </section>
 
@@ -415,8 +415,8 @@
     <div class="foot__grid">
       <p class="foot__big">Two states, nothing else.<br><span>Open within budget, locked at zero.</span></p>
       <dl class="foot__cred mono">
-        <div><dt>Project</dt><dd>limi — macOS site blocker</dd></div>
-        <div><dt>GitHub</dt><dd><a href="https://github.com/he3vn/limi" target="_blank" rel="noopener" data-magnetic>github.com/he3vn/limi<span class="sr-only"> (opens in a new tab)</span></a></dd></div>
+        <div><dt>Project</dt><dd>blockio — terminal site blocker</dd></div>
+        <div><dt>GitHub</dt><dd><a href="https://github.com/he3vn/blockio" target="_blank" rel="noopener" data-magnetic>github.com/he3vn/blockio<span class="sr-only"> (opens in a new tab)</span></a></dd></div>
         <div><dt>Profile</dt><dd><a href="https://github.com/he3vn" target="_blank" rel="noopener me" data-magnetic>@he3vn<span class="sr-only"> (opens in a new tab)</span></a></dd></div>
       </dl>
       <a class="foot__top mono" href="#top" data-magnetic>start over <span aria-hidden="true">&#8634;</span></a>
