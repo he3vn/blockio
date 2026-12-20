@@ -1,0 +1,15 @@
+.DS_Store
+node_modules/
+npm-debug.log*
+*.log
+
+# local state (never commit personal lists)
+config.json
+state.json
+blockio.log
+*.tmp
+__pycache__/
+*.pyc
+
+# copied install marker
+.blockio-installed

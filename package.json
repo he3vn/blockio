@@ -1,0 +1,37 @@
+{
+  "name": "blockio",
+  "version": "0.1.0",
+  "description": "A tiny cross-platform terminal website blocker with daily budget and focus modes.",
+  "bin": {
+    "blockio": "./bin/blockio.js"
+  },
+  "scripts": {
+    "test": "node scripts/test.js",
+    "install:cli": "node install.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "focus",
+    "blocker",
+    "terminal",
+    "cross-platform",
+    "hosts"
+  ],
+  "license": "MIT",
+  "author": "he3vn",
+  "files": [
+    "bin/",
+    "src/",
+    "scripts/",
+    "install.js",
+    "README.md",
+    "LICENSE",
+    "vendor/"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/he3vn/blockio.git"
+  }
+}
