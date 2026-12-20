@@ -184,6 +184,9 @@ assert(!hosts.renderHosts('', ['x.com']).startsWith('\n'));
 assert.strictEqual(cfgStore.normalizeDomain('https://X.COM/home?a=1'), 'x.com');
 assert.strictEqual(cfgStore.normalizeDomain('bad domain'), '');
 
+// status --json returns 0 cleanly.
+assert.strictEqual(run(['status', '--json']), 0);
+
 // Runtime code is installed root-owned, not in the user's data dir.
 const installer = require('../install');
 if (process.platform !== 'win32') {
