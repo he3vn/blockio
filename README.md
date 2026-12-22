@@ -87,6 +87,10 @@ npm test
 
 Node 18+ and Python 3 for the bundled `limi` tests.
 
+## AI Usage
+
+i searched the site and operated the design but it was fully used for developpment of the app i hope it still usable
+
 ## License
 
 MIT. Made for Hack Club.
