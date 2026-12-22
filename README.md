@@ -46,6 +46,12 @@ Small extras: `status` (`--json` for scripts), `list`, `allow`, `always`, `remov
 
 Durations: `30s`, `3m`, `1h`, `1h30m`, `10hrs`. Bare numbers mean minutes.
 
+## Screenshots
+
+![blockio screenshot 1](screenshots/SCR-20261222-mfks.png)
+![blockio screenshot 2](screenshots/SCR-20261222-mflj.png)
+![blockio screenshot 3](screenshots/SCR-20261222-mjnx.png)
+
 ## What gets blocked
 
 Kick, Twitch, Rumble, Slack, YouTube and Patreon stay open. YouTube Shorts gets blocked. X, Meta, TikTok, Reddit, Discord and the rest of your old `limit` list stay on the budget.
