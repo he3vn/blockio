@@ -169,6 +169,24 @@ const deadline = now + 3600;
 const crossing = computeTick(crossingCfg, { date: '2000-01-01', lastTick: now, focusEndsAt: deadline }, now);
 assert.strictEqual(crossing.state.focusEndsAt, deadline);
 
+// Paused budget crossing midnight must not push budgetStartedAt into the future.
+const pausedCrossing = computeTick(
+  { ...loaded, mode: 'budget', budgetSeconds: 180, pausedUntil: now + 600 },
+  { date: '2000-01-01', lastTick: now - 10, budgetStartedAt: now - 100 },
+  now
+);
+assert(pausedCrossing.state.budgetStartedAt <= now);
+
+// renderHosts on empty original file must not prepend leading blank lines.
+assert(!hosts.renderHosts('', ['x.com']).startsWith('\n'));
+
+// normalizeDomain rejects invalid hostnames with spaces or special chars.
+assert.strictEqual(cfgStore.normalizeDomain('https://X.COM/home?a=1'), 'x.com');
+assert.strictEqual(cfgStore.normalizeDomain('bad domain'), '');
+
+// status --json returns 0 cleanly.
+assert.strictEqual(run(['status', '--json']), 0);
+
 // Runtime code is installed root-owned, not in the user's data dir.
 const installer = require('../install');
 if (process.platform !== 'win32') {

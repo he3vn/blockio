@@ -145,12 +145,32 @@ function cmdOff() {
   return 0;
 }
 
-function cmdStatus() {
+function cmdStatus(args = []) {
   const cfg = cfgStore.loadConfig();
   const state = cfgStore.loadState();
   const now = Math.floor(Date.now() / 1000);
   const result = computeTick(cfg, state, now);
   const pausedUntil = Number(cfg.pausedUntil || 0);
+  const budget = Number(cfg.budgetSeconds || 0);
+  const used = cfg.mode === 'budget' ? Math.min(budget, Math.max(0, now - Number(result.state.budgetStartedAt || now))) : 0;
+  const remaining = cfg.mode === 'budget' ? Math.max(0, budget - used) : 0;
+  const focusLeft = cfg.mode === 'focus' ? Math.max(0, Number(result.state.focusEndsAt || 0) - now) : 0;
+
+  if (args.includes('--json')) {
+    console.log(JSON.stringify({
+      mode: cfg.mode,
+      state: result.blocked ? 'blocked' : (result.paused ? 'paused' : 'open'),
+      blocked: result.blocked,
+      paused: result.paused,
+      budgetSeconds: budget,
+      usedSeconds: used,
+      remainingSeconds: remaining,
+      focusLeftSeconds: focusLeft,
+      limitedCount: cfg.limited.length,
+      alwaysCount: cfg.always.length || 0,
+    }));
+    return 0;
+  }
 
   console.log('blockio status');
   console.log(`  mode         : ${cfg.mode}`);
@@ -222,7 +242,7 @@ function run(argv) {
     case 'allow': return toggleList('allow', args);
     case 'always': return toggleList('always', args);
     case 'remove': return removeDomains(args);
-    case 'status': return cmdStatus();
+    case 'status': return cmdStatus(args);
     case 'list': return cmdList();
     case 'pause': return cmdPause(args);
     case 'resume': return cmdResume();

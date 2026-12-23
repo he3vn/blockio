@@ -1,0 +1,89 @@
+/* Extra styles for limi app grid and terminal screenshots */
+.limi-apps {
+  margin-top: 3rem;
+}
+
+.limi-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.limi-filter {
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  padding: 0.35rem 0.8rem;
+  font-family: inherit;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.limi-filter.is-active,
+.limi-filter:hover {
+  opacity: 1;
+}
+
+.limi-filter.is-active {
+  background: currentColor;
+  color: #0a0a0a;
+}
+
+.limi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 1rem;
+}
+
+.limi-card {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.limi-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.limi-card__icon {
+  width: 24px;
+  height: 24px;
+  filter: invert(1);
+}
+
+.limi-card__badge {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid currentColor;
+}
+
+.limi-card__badge--blocked {
+  color: #ff4d4d;
+}
+
+.limi-card__badge--allowed {
+  color: #4dff88;
+}
+
+.limi-card__name {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.limi-card__domain {
+  font-size: 0.75rem;
+  opacity: 0.65;
+}

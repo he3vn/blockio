@@ -46,9 +46,15 @@ The site was heavily copied/designed from https://booleansequence.niceundergroun
 | `blockio focus 1h30m` | Lock the list for a focus sprint |
 | `blockio add reddit.com` | Add a site to the list |
 
-Small extras: `status`, `list`, `allow`, `always`, `remove`, `pause`, `resume`, `off`.
+Small extras: `status` (`--json` for scripts), `list`, `allow`, `always`, `remove`, `pause`, `resume`, `off`.
 
 Durations: `30s`, `3m`, `1h`, `1h30m`, `10hrs`. Bare numbers mean minutes.
+
+## Screenshots
+
+![blockio screenshot 1](screenshots/SCR-20261222-mfks.png)
+![blockio screenshot 2](screenshots/SCR-20261222-mflj.png)
+![blockio screenshot 3](screenshots/SCR-20261222-mjnx.png)
 
 ## What gets blocked
 
@@ -90,6 +96,10 @@ npm test
 ```
 
 Node 18+ and Python 3 for the bundled `limi` tests.
+
+## AI Usage
+
+i searched the site and operated the design but it was fully used for developpment of the app i hope it still usable
 
 ## License
 
