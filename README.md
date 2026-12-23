@@ -33,6 +33,10 @@ irm https://raw.githubusercontent.com/he3vn/blockio/v0.1.1/install.js -OutFile b
 
 It installs the command, starts one watchdog, and prints a short help screen. Runtime code stays root-owned; your config stays yours.
 
+## INSPIRATION
+The site was heavily copied/designed from https://booleansequence.niceunderground.xyz/ and I attribute full credit for their works even though not the main problem.
+
+
 ## Commands
 
 | Command | Use |
